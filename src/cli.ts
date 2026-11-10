@@ -14,7 +14,6 @@ import { runSync, parseSyncOptions } from './sync.ts';
 import { flushTelemetry } from './telemetry.ts';
 import { isRunningInAgent } from './detect-agent.ts';
 import { runUpdate } from './update.ts';
-import { runUse, parseUseOptions } from './use.ts';
 import { runValidate } from './validate.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -73,9 +72,6 @@ function showBanner(): void {
     `  ${DIM}$${RESET} ${TEXT}npx wittyhub add ${DIM}<package>${RESET}        ${DIM}Add a new skill${RESET}`
   );
   console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx wittyhub use ${DIM}<package>@<skill>${RESET} ${DIM}Use a skill without installing${RESET}`
-  );
-  console.log(
     `  ${DIM}$${RESET} ${TEXT}npx wittyhub remove${RESET}               ${DIM}Remove installed skills${RESET}`
   );
   console.log(
@@ -102,7 +98,7 @@ function showBanner(): void {
     `  ${DIM}$${RESET} ${TEXT}npx wittyhub experimental_sync${RESET}    ${DIM}Sync skills from node_modules${RESET}`
   );
   console.log();
-  console.log(`${DIM}try:${RESET} npx wittyhub add gitcode:openeuler/witty-diagnosis-agent`);
+  console.log(`${DIM}try:${RESET} npx wittyhub add atomgit:openeuler/witty-diagnosis-agent`);
   console.log();
   console.log(`Discover more skills at ${TEXT}https://skillhub.openeuler.org/${RESET}`);
   console.log();
@@ -116,8 +112,6 @@ ${BOLD}Manage Skills:${RESET}
   add <package>        Add a skill package (alias: a)
                        e.g. vercel-labs/agent-skills
                             https://github.com/vercel-labs/agent-skills
-  use <package>@<skill>
-                       Generate a prompt for using one skill without installing it
   remove [skills]      Remove installed skills
   list, ls             List installed skills
   find [query]         Search for skills interactively
@@ -127,7 +121,14 @@ ${BOLD}Manage Skills:${RESET}
                        frontmatter, required fields name/description, etc.)
 
 ${BOLD}Find Options:${RESET}
-  --owner <owner>        Search only repositories from a GitHub owner
+  --owner <owner>        Filter by Git owner (GitHub/AtomGit)
+  --category <cats>      Filter by category (comma-separated)
+  --tag <tags>           Filter by tags (comma-separated)
+  --platform <plats>     Filter by platform: community, enterprise, personal
+  --risk <levels>        Filter by risk level: safe, low, medium, high
+  --sort <sort>          Sort by: relevance, download_count, updated_at
+  --limit <n>            Max results returned (1-100, default 10)
+  --mode <mode>          Search mode: text, semantic, hybrid (default text)
 
 ${BOLD}Updates:${RESET}
   update [skills...]   Update skills to latest versions (alias: upgrade)
@@ -154,12 +155,11 @@ ${BOLD}Add Options:${RESET}
   --full-depth           Search all subdirectories even when a root SKILL.md exists
   -v, --version <ver>    Download a specific skill version from skill_versions table
 
-${BOLD}Use Options:${RESET}
-  -s, --skill <skill>    Specify the skill to use
-  -a, --agent <agent>    Start one supported agent interactively
-  --full-depth           Search all subdirectories even when a root SKILL.md exists
-  --dangerously-accept-openclaw-risks
-                         Allow unverified OpenClaw community skills
+${BOLD}Configuration:${RESET}
+  Backend API URL (used by add/search/download) resolved in priority order:
+    1. ~/.config/wittyhub/cli.yaml  api_url
+    2. SKILLS_API_URL env var            (auto-appends /api/v1)
+    3. default: https://skillhub.openeuler.org/api/v1
 
 ${BOLD}Remove Options:${RESET}
   -g, --global           Remove from global scope
@@ -182,9 +182,9 @@ ${BOLD}Options:${RESET}
   --version, -v     Show version number
 
 ${BOLD}Examples:${RESET}
-  ${DIM}$${RESET} wittyhub add https://gitcode.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
-  ${DIM}$${RESET} wittyhub add https://gitcode.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis -g
-  ${DIM}$${RESET} wittyhub add https://gitcode.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis --agent claude-code cursor
+  ${DIM}$${RESET} wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
+  ${DIM}$${RESET} wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis -g
+  ${DIM}$${RESET} wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis --agent claude-code cursor
   ${DIM}$${RESET} wittyhub remove                        ${DIM}# interactive remove${RESET}
   ${DIM}$${RESET} wittyhub remove web-design             ${DIM}# remove by name${RESET}
   ${DIM}$${RESET} wittyhub rm --global frontend-design
@@ -195,6 +195,7 @@ ${BOLD}Examples:${RESET}
   ${DIM}$${RESET} wittyhub find                          ${DIM}# interactive search${RESET}
   ${DIM}$${RESET} wittyhub find typescript               ${DIM}# search by keyword${RESET}
   ${DIM}$${RESET} wittyhub find react --owner vercel     ${DIM}# search within an owner${RESET}
+  ${DIM}$${RESET} wittyhub find k8s --category network --sort updated_at   ${DIM}# filter + sort${RESET}
   ${DIM}$${RESET} wittyhub update
   ${DIM}$${RESET} wittyhub update my-skill             ${DIM}# update a single skill${RESET}
   ${DIM}$${RESET} wittyhub update -g                    ${DIM}# update global skills only${RESET}
@@ -299,7 +300,7 @@ function runInit(args: string[]): void {
 name: ${skillName}
 description: A brief description of what this skill does
 version: 0.1.0  # optional; increment as needed
-category: others  # optional;change if needed — full list at https://gitcode.com/openeuler/openEuler-skills
+category: others  # optional;change if needed — full list at https://atomgit.com/openeuler/openEuler-skills
 ---
 
 # ${skillName}
@@ -335,7 +336,7 @@ Describe when this skill should be used.
   console.log();
   console.log(`${DIM}Publishing:${RESET}`);
   console.log(
-    `  Submit your skill to ${TEXT}https://gitcode.com/openeuler/openEuler-skills${RESET}`
+    `  Submit your skill to ${TEXT}https://atomgit.com/openeuler/openEuler-skills${RESET}`
   );
   console.log();
   console.log(
@@ -393,15 +394,6 @@ async function main(): Promise<void> {
       if (!inAgent) showLogo();
       const { source: addSource, options: addOpts } = parseAddOptions(restArgs);
       await runAdd(addSource, addOpts);
-      break;
-    }
-    case 'use': {
-      const {
-        source: useSource,
-        options: useOptions,
-        errors: useErrors,
-      } = parseUseOptions(restArgs);
-      await runUse(useSource, useOptions, useErrors);
       break;
     }
     case 'remove':

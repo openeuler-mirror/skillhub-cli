@@ -15,27 +15,21 @@ Supports **OpenCode**, **Claude Code**, **Codex**, **Cursor**, and [72 more](#su
 npx wittyhub add github:vercel-labs/agent-skills/deploy-to-vercel
 
 # Install from a repo reference (interactive selection)
-npx wittyhub add gitcode:openeuler/witty-diagnosis-agent
+npx wittyhub add atomgit:openeuler/witty-diagnosis-agent
+# Install a specific skill (resolved via SkillHub index)
+npx wittyhub add atomgit:openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
 
-# Or by repo URL + --skill (for exploring repos)
-npx wittyhub add https://gitcode.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
-
-# Install a specific version
-npx wittyhub add gitcode:openeuler/witty-diagnosis-agent --skill system-resource-diagnosis --version v1.0.0
+# Or by repo URL
+npx wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent
+# --skill clones the repo directly and installs the named skill
+npx wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
 ```
 
 > **Tip:** `skill_id` format is `{source}:{owner}/{repo}/{skill_name}`. Omitting the `{source}:` prefix defaults to `github:`.
 
-## Use a Skill Without Installing
-
-Generate a prompt for one skill, or start a supported coding agent interactively:
-
-```bash
-npx wittyhub use vercel-labs/agent-skills@web-design-guidelines | claude
-npx wittyhub use vercel-labs/agent-skills --skill web-design-guidelines --agent claude-code
-```
-
-`wittyhub use` resolves sources the same way as `wittyhub add`, writes the selected skill files to a temporary directory, and prints only the generated prompt to stdout unless `--agent` is provided. With `--agent`, it starts one supported agent interactively with the generated prompt.
+> **Note:** Installation takes two paths:
+> - **repo URL / SSH + `--skill <name>`** — the CLI clones the repository directly and installs the named skill(s), so it works for any public repo (whether or not it is indexed by SkillHub).
+> - **`source:owner/repo` refs & skill IDs** — resolved through the [SkillHub](https://skillhub.openeuler.org/) index, so the repository must already be indexed. Un-indexed repositories report no skills found.
 
 ### Source Formats
 
@@ -47,11 +41,11 @@ npx wittyhub add github:vercel-labs/agent-skills/deploy-to-vercel
 
 # Repo reference: source:owner/repo (lists all skills in the repo)
 npx wittyhub add github:vercel-labs/agent-skills
-npx wittyhub add gitcode:openeuler/witty-diagnosis-agent
+npx wittyhub add atomgit:openeuler/witty-diagnosis-agent
 
 # Repo URL (auto-parsed to source:owner/repo)
 npx wittyhub add https://github.com/vercel-labs/agent-skills
-npx wittyhub add https://gitcode.com/openeuler/witty-diagnosis-agent
+npx wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent
 
 # SSH URL (auto-parsed to source:owner/repo)
 npx wittyhub add git@github.com:vercel-labs/agent-skills.git
@@ -63,9 +57,9 @@ npx wittyhub add https://github.com/vercel-labs/agent-skills/tree/main/skills/we
 npx wittyhub add ./my-local-skills
 ```
 
-Repo URLs from known hosts (`github.com`, `gitcode.com`, `gitlab.com`, `gitee.com`) are automatically
-resolved to the `source:owner/repo` reference format, querying the SkillHub index instead of cloning
-the repository.
+Repo URLs from known hosts (`github.com`, `atomgit.com`, `gitlab.com`, `gitee.com`) are automatically
+resolved to the `source:owner/repo` reference format. Combined with `--skill <name>`, the CLI clones
+the repository and installs the named skill(s) directly; otherwise it queries the SkillHub index.
 
 ### Options
 
@@ -83,7 +77,7 @@ the repository.
 
 ```bash
 # Install by skill_id (recommended for single skills)
-npx wittyhub add gitcode:openeuler/witty-diagnosis-agent/system-resource-diagnosis
+npx wittyhub add atomgit:openeuler/witty-diagnosis-agent/system-resource-diagnosis
 
 # List all skills in a repository
 npx wittyhub add github:vercel-labs/agent-skills --list
@@ -91,7 +85,7 @@ npx wittyhub add https://github.com/vercel-labs/agent-skills --list
 
 # Install a specific skill from a repo
 npx wittyhub add github:vercel-labs/agent-skills --skill web-design-guidelines
-npx wittyhub add https://gitcode.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
+npx wittyhub add https://atomgit.com/openeuler/witty-diagnosis-agent --skill system-resource-diagnosis
 
 # Install all skills from a repo (interactive selection)
 npx wittyhub add github:vercel-labs/agent-skills
@@ -111,7 +105,7 @@ npx wittyhub add https://github.com/vercel-labs/agent-skills --all
 npx wittyhub add github:vercel-labs/agent-skills --skill '*' -a claude-code
 
 # Install specific skills to all agents
-npx wittyhub add gitcode:openeuler/witty-diagnosis-agent --agent '*' --skill system-resource-diagnosis
+npx wittyhub add atomgit:openeuler/witty-diagnosis-agent --agent '*' --skill system-resource-diagnosis
 ```
 
 ### Installation Scope
@@ -134,7 +128,6 @@ When installing interactively, you can choose:
 
 | Command                         | Description                                             |
 | ------------------------------- | ------------------------------------------------------- |
-| `npx wittyhub use <source>`     | Use one skill without installing                        |
 | `npx wittyhub list`             | List installed skills (alias: `ls`)                     |
 | `npx wittyhub find [query]`     | Search for skills interactively or by keyword           |
 | `npx wittyhub remove [skills]`  | Remove installed skills from agents                     |
@@ -180,7 +173,7 @@ View skill details by `skill_id`. Supports shorthand auto-completion — if you 
 
 ```bash
 # Full skill_id format
-npx wittyhub get gitcode:openeuler/witty-diagnosis-agent/system-resource-diagnosis
+npx wittyhub get atomgit:openeuler/witty-diagnosis-agent/system-resource-diagnosis
 ```
 
 ### `wittyhub audit`
@@ -189,7 +182,7 @@ Show security audit results for a skill. Supports the same `skill_id` format and
 
 ```bash
 # Full skill_id
-npx wittyhub audit gitcode:openeuler/witty-diagnosis-agent/system-resource-diagnosis
+npx wittyhub audit atomgit:openeuler/witty-diagnosis-agent/system-resource-diagnosis
 ```
 
 ### `wittyhub update`
