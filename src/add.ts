@@ -510,18 +510,47 @@ function splitAgentsByType(agentTypes: AgentType[]): {
 }
 
 /**
+ * Whether a project-level symlink install will skip this agent because the
+ * agent's config root dir (e.g. `.claude/`) doesn't exist in the project yet.
+ * Mirrors the skip check in installer.ts.
+ */
+function willSkipAgent(agentType: AgentType, options: { global?: boolean; cwd?: string }): boolean {
+  if (options.global || isUniversalAgent(agentType)) return false;
+  const rootDir = agents[agentType].skillsDir.split('/')[0]!;
+  return !existsSync(join(options.cwd || process.cwd(), rootDir));
+}
+
+/**
  * Builds summary lines showing universal vs symlinked agents
  */
-function buildAgentSummaryLines(targetAgents: AgentType[], installMode: InstallMode): string[] {
+function buildAgentSummaryLines(
+  targetAgents: AgentType[],
+  installMode: InstallMode,
+  options: { global?: boolean; cwd?: string } = {}
+): string[] {
   const lines: string[] = [];
-  const { universal, symlinked } = splitAgentsByType(targetAgents);
 
   if (installMode === 'symlink') {
+    const universal: string[] = [];
+    const symlinked: string[] = [];
+    const skipped: string[] = [];
+    for (const a of targetAgents) {
+      if (isUniversalAgent(a)) {
+        universal.push(agents[a].displayName);
+      } else if (willSkipAgent(a, options)) {
+        skipped.push(agents[a].displayName);
+      } else {
+        symlinked.push(agents[a].displayName);
+      }
+    }
     if (universal.length > 0) {
       lines.push(`  ${pc.green('universal:')} ${formatList(universal)}`);
     }
     if (symlinked.length > 0) {
       lines.push(`  ${pc.dim('symlink →')} ${formatList(symlinked)}`);
+    }
+    if (skipped.length > 0) {
+      lines.push(`  ${pc.dim('skipped:')} ${formatList(skipped)}`);
     }
   } else {
     // Copy mode - all agents get copies
@@ -578,18 +607,36 @@ function buildInstallTargets(
 /**
  * Builds summary lines showing universal vs symlinked agents and Eve subagents.
  */
-function buildTargetSummaryLines(targets: InstallTarget[], installMode: InstallMode): string[] {
+function buildTargetSummaryLines(
+  targets: InstallTarget[],
+  installMode: InstallMode,
+  options: { global?: boolean; cwd?: string } = {}
+): string[] {
   const lines: string[] = [];
   const rootAgents = targets.filter((t) => !t.subagent).map((t) => t.agent);
   const subagentNames = targets.filter((t) => t.subagent).map(targetDisplayName);
-  const { universal, symlinked } = splitAgentsByType(rootAgents);
 
   if (installMode === 'symlink') {
+    const universal: string[] = [];
+    const symlinked: string[] = [];
+    const skipped: string[] = [];
+    for (const a of rootAgents) {
+      if (isUniversalAgent(a)) {
+        universal.push(agents[a].displayName);
+      } else if (willSkipAgent(a, options)) {
+        skipped.push(agents[a].displayName);
+      } else {
+        symlinked.push(agents[a].displayName);
+      }
+    }
     if (universal.length > 0) {
       lines.push(`  ${pc.green('universal:')} ${formatList(universal)}`);
     }
     if (symlinked.length > 0) {
       lines.push(`  ${pc.dim('symlink →')} ${formatList(symlinked)}`);
+    }
+    if (skipped.length > 0) {
+      lines.push(`  ${pc.dim('skipped:')} ${formatList(skipped)}`);
     }
     if (subagentNames.length > 0) {
       lines.push(`  ${pc.dim('copy →')} ${formatList(subagentNames)}`);
@@ -645,6 +692,7 @@ function buildResultLines(
     .filter((r) => !r.symlinkFailed && !r.skipped && !universal.includes(r.agent))
     .map((r) => r.agent);
   const failedSymlinks = results.filter((r) => r.symlinkFailed && !r.skipped).map((r) => r.agent);
+  const skippedAgents = results.filter((r) => r.skipped).map((r) => r.agent);
 
   if (universal.length > 0) {
     lines.push(`  ${pc.green('universal:')} ${formatList(universal)}`);
@@ -654,6 +702,11 @@ function buildResultLines(
   }
   if (failedSymlinks.length > 0) {
     lines.push(`  ${pc.yellow('copied:')} ${formatList(failedSymlinks)}`);
+  }
+  if (skippedAgents.length > 0) {
+    lines.push(
+      `  ${pc.dim('skipped:')} ${formatList(skippedAgents)} ${pc.dim('(no config dir in project)')}`
+    );
   }
 
   return lines;
@@ -1121,7 +1174,9 @@ async function handleWellKnownSkills(
     const canonicalPath = getCanonicalPath(skill.installName, { global: installGlobally });
     const shortCanonical = shortenPath(canonicalPath, cwd);
     summaryLines.push(`${pc.cyan(shortCanonical)}`);
-    summaryLines.push(...buildAgentSummaryLines(targetAgents, installMode));
+    summaryLines.push(
+      ...buildAgentSummaryLines(targetAgents, installMode, { global: installGlobally, cwd })
+    );
     if (skill.files.size > 1) {
       summaryLines.push(`  ${pc.dim('files:')} ${skill.files.size}`);
     }
@@ -2351,7 +2406,12 @@ export async function runAdd(args: string[], options: AddOptions = {}): Promise<
             : getCanonicalPath(skill.name, { global: installGlobally });
         const shortCanonical = shortenPath(canonicalPath, cwd);
         summaryLines.push(`${pc.cyan(shortCanonical)}`);
-        summaryLines.push(...buildTargetSummaryLines(installTargets, installMode));
+        summaryLines.push(
+          ...buildTargetSummaryLines(installTargets, installMode, {
+            global: installGlobally,
+            cwd,
+          })
+        );
 
         const skillOverwrites = overwriteStatus.get(skill.name);
         const overwriteAgents = installTargets
