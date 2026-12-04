@@ -1,14 +1,12 @@
-# wittyhub-cli
+# wittyhub
 
-The CLI for the open agent skills ecosystem.
+The CLI for the open agent skills ecosystem -- Skillhub. Learn more: [![SkillHub](https://skillhub.openeuler.org/assets/logo-XeUCiAZu.svg)](https://skillhub.openeuler.org/)
 
 <!-- agent-list:start -->
 
 Supports **OpenCode**, **Claude Code**, **Codex**, **Cursor**, and [72 more](#supported-agents).
 
 <!-- agent-list:end -->
-
-[![SkillHub](https://skillhub.openeuler.org/assets/logo-XeUCiAZu.svg)](https://skillhub.openeuler.org/)
 
 ## Install a Skill
 
